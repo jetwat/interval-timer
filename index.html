@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#121316">
 <title>Interval Timer</title>
@@ -47,6 +47,9 @@ input[type=range]{flex:1;accent-color:var(--work);height:44px}
 #run[data-ph=work]{--c:var(--work)}#run[data-ph=rest]{--c:var(--rest)}#run[data-ph=round]{--c:var(--round)}#run[data-ph=prep]{--c:var(--prep);color:#1d1600}#run[data-ph=done]{--c:var(--done)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600}
 .top .ghost{min-height:44px;padding:0 14px;border-radius:22px;background:rgba(0,0,0,.18)}
+#float{display:flex;align-items:center;gap:8px;padding:0 10px 0 6px}
+#pv{width:48px;height:27px;border-radius:5px;background:#000;pointer-events:none;flex:none}
+#pc{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
 #rname{flex:1;text-align:center;text-transform:capitalize;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #rtotal{font:600 22px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
 .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
@@ -88,11 +91,13 @@ form h2{font:800 28px/1.05 "Barlow Condensed",sans-serif;margin:0 0 14px}
   <div class="panel">
     <div class="row"><label for="vol">เสียงบี๊บ</label><input type="range" id="vol" min="0" max="1" step="0.05"><button class="test" id="test">ทดสอบ</button></div>
     <p class="note">บี๊บ 3-2-1 ก่อนเปลี่ยนเฟส แล้วบี๊บยาวตอนเริ่มเฟสใหม่ · เฟสที่ยาว 40 วิขึ้นไปจะบี๊บคู่ตอนครึ่งทาง — เล่นทับเพลงได้ (เพลงไม่หยุด) · ต้องเปิดสวิตช์เสียงข้าง iPhone (ไม่ใช่โหมดเงียบ)</p>
+    <p class="note">ระหว่างเล่น กด “ลอย” มุมขวาบน แล้วสลับไปเปิด Spotify / YouTube ได้ — ใช้ได้ใน Safari เท่านั้น</p>
   </div>
 </main>
 
 <section id="run" hidden data-ph="work" aria-live="polite">
-  <div class="top"><button class="ghost" id="stop">ปิด</button><span id="rname"></span><span id="rtotal"></span></div>
+  <div class="top"><button class="ghost" id="stop">ปิด</button><span id="rname"></span><span id="rtotal"></span><button class="ghost" id="float" aria-label="ลอยหน้าต่าง timer"><video id="pv" playsinline muted autopictureinpicture></video>ลอย</button></div>
+  <canvas id="pc" width="640" height="360"></canvas>
   <div class="mid"><div id="phase"></div><div id="dig">0</div><div id="cnt"></div></div>
   <div class="bar"><i id="prog"></i></div>
   <div id="next"></div>
@@ -163,7 +168,8 @@ let ctx=null,master=null;
 function unlock(){
   try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}
   try{
-    if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC();master=ctx.createGain();master.connect(ctx.destination)}
+    if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC();master=ctx.createGain();master.connect(ctx.destination);
+      ctx.onstatechange=()=>{if(ctx.state!=='running'&&timer&&!done)ctx.resume().catch(()=>{})}}
     master.gain.value=vol;
     if(ctx.state!=='running')ctx.resume().catch(()=>{});
     const s=ctx.createBufferSource();s.buffer=ctx.createBuffer(1,1,22050);s.connect(master);s.start(0);
@@ -188,12 +194,48 @@ async function lock(){try{wl=navigator.wakeLock?await navigator.wakeLock.request
   $('hint').textContent=wl?'':'ถ้าจอดับ ตัวจับเวลาจะหยุด — ตั้ง Auto-Lock เป็น Never ระหว่างเล่น';}
 function unlockScreen(){try{wl&&wl.release()}catch(e){}wl=null}
 
+/* ---- PiP: draw the clock on a canvas, stream it into a muted video, float that video ---- */
+const pc=$('pc'),pg=pc.getContext('2d'),pv=$('pv');
+const PCOL={work:'#ff4d2e',rest:'#0f9e87',round:'#3a66f0',prep:'#f2b200',done:'#1f2126'};
+let pstream=null;
+function pipPlay(){ // call inside a tap so iOS lets the video start
+  try{
+    if(!pstream&&pc.captureStream){pstream=pc.captureStream(10);pv.srcObject=pstream}
+    if(pstream&&pv.paused)pv.play().catch(()=>{});
+  }catch(e){}
+}
+function pipDraw(ph,label,big,sub,frac){
+  const W=pc.width,H=pc.height;
+  pg.fillStyle=PCOL[ph]||PCOL.done;pg.fillRect(0,0,W,H);
+  pg.fillStyle=ph==='prep'?'#1d1600':'#fff';pg.textAlign='center';
+  pg.font='800 46px "Barlow Condensed",sans-serif';pg.fillText(label,W/2,66);
+  pg.font='800 200px "Barlow Condensed",sans-serif';pg.fillText(big,W/2,262);
+  pg.font='600 30px Barlow,sans-serif';pg.fillText(sub,W/2,312);
+  pg.fillStyle='rgba(0,0,0,.22)';pg.fillRect(0,H-14,W,14);
+  pg.fillStyle=ph==='prep'?'#1d1600':'#fff';pg.fillRect(0,H-14,W*Math.max(0,Math.min(1,frac)),14);
+}
+// another app (YouTube/Spotify) may pause our video — start it again
+pv.addEventListener('pause',()=>{if(timer&&!done)setTimeout(()=>pv.play().catch(()=>{}),300)});
+$('float').onclick=async()=>{
+  unlock();pipPlay();
+  try{
+    if(document.pictureInPictureElement){await document.exitPictureInPicture();return}
+    if(pv.requestPictureInPicture&&document.pictureInPictureEnabled)await pv.requestPictureInPicture();
+    else if(pv.webkitSetPresentationMode)pv.webkitSetPresentationMode(pv.webkitPresentationMode==='picture-in-picture'?'inline':'picture-in-picture');
+    else throw new Error('no pip');
+  }catch(e){$('hint').textContent='ลอยไม่ได้ — เปิดผ่าน Safari (ไม่ใช่แอพ Claude หรือ web app จากหน้าโฮม)'}
+};
+function pipExit(){
+  try{if(document.pictureInPictureElement)document.exitPictureInPicture().catch(()=>{});
+    else if(pv.webkitPresentationMode==='picture-in-picture')pv.webkitSetPresentationMode('inline')}catch(e){}
+}
+
 /* ---- engine ---- */
 let cur=null,L=[],i=0,end=0,left=0,paused=false,lastSec=0,timer=null,done=false,halfDone=false,halfUntil=0;
 const HALF_MIN=40;
 function start(p){
   L=plan(p);if(!L.length)return;
-  unlock();cur=p;i=0;paused=false;done=false;
+  unlock();pipPlay();cur=p;i=0;paused=false;done=false;
   $('run').hidden=false;document.body.classList.add('running');$('rname').textContent=p.name;
   enter(true);lock();clearInterval(timer);timer=setInterval(tick,50);
 }
@@ -219,14 +261,16 @@ function draw(rem){
   $('rtotal').textContent=fmt(rem+after);
   const n=L[i+1];$('next').textContent=Date.now()<halfUntil?'ครึ่งทางแล้ว!':n?`ต่อไป: ${LABEL[n.t]} ${n.d}s`:'ช่วงสุดท้าย';
   $('pp').innerHTML=paused?PLAY+'ต่อ':PAUSE+'หยุด';
+  pipDraw(ph.t,LABEL[ph.t]+(paused?' · หยุดอยู่':''),s>=60?fmt(s):String(s),$('cnt').textContent,1-rem/ph.d);
 }
 function finish(){
   done=true;clearInterval(timer);SND.done();unlockScreen();
   const r=$('run');r.dataset.ph='done';$('phase').textContent=LABEL.done;$('dig').textContent=fmt(total(cur));
   $('cnt').textContent=`${cur.rounds} รอบ ครบแล้ว`;$('prog').style.width='100%';$('rtotal').textContent='0:00';$('next').textContent='';
   $('pp').innerHTML=PLAY+'อีกครั้ง';$('hint').textContent='';
+  pipDraw('done',LABEL.done,fmt(total(cur)),$('cnt').textContent,1);
 }
-function stop(){clearInterval(timer);timer=null;unlockScreen();$('run').hidden=true;document.body.classList.remove('running')}
+function stop(){clearInterval(timer);timer=null;unlockScreen();pipExit();$('run').hidden=true;document.body.classList.remove('running')}
 $('pp').onclick=()=>{
   unlock();
   if(done){start(cur);return}

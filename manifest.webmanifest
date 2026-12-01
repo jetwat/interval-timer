@@ -1,0 +1,8 @@
+{
+  "name": "Interval Timer",
+  "short_name": "Timer",
+  "start_url": "./",
+  "display": "browser",
+  "background_color": "#121316",
+  "theme_color": "#121316"
+}
