@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#121316">
+<title>Interval Timer</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: gym floor — loud, direct, glanceable from two metres
+   IDEA: a gym wall clock with coloured phase lights
+   PICTURE: the running clock itself, full-bleed in the phase colour
+   COLOUR and TYPE: graphite ground; work orange-red, rest teal, round-rest blue, prep yellow; Barlow Condensed digits
+   LAYOUT: preset list with volume → full-screen run view, controls in thumb reach */
+:root{color-scheme:light dark;--bg:light-dark(#f2f0eb,#121316);--card:light-dark(#fff,#1c1e23);--ink:light-dark(#141518,#f3f3f1);--mute:light-dark(#62646b,#9a9ca3);--line:light-dark(#e2dfd8,#2b2e35);--work:#ff4d2e;--rest:#0f9e87;--round:#3a66f0;--prep:#f2b200;--done:#1f2126}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+body.running{overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--work);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 28px) max(16px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+h1{font:800 40px/1.05 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.01em}
+.add{min-height:44px;padding:0 18px;border-radius:22px;background:var(--work);color:#fff;font-weight:700}
+#list{display:grid;gap:10px}
+.card{display:flex;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.go{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nm tt" "meta tt";align-items:center;column-gap:12px;text-align:left;padding:14px 16px;min-height:72px}
+.nm{grid-area:nm;font-weight:700;font-size:18px;text-transform:capitalize;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{grid-area:meta;color:var(--mute);font-size:14px}
+.tt{grid-area:tt;font:800 34px/1 "Barlow Condensed",sans-serif;white-space:nowrap;display:flex;align-items:center;gap:10px}
+.tt svg{width:30px;height:30px;color:var(--work)}
+.ed{width:56px;border-left:1px solid var(--line);color:var(--mute);font-size:14px;font-weight:600}
+.empty{color:var(--mute);text-align:center;padding:30px 0}
+.panel{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.row{display:flex;align-items:center;gap:12px}
+.row label{font-weight:600;flex:none}
+input[type=range]{flex:1;accent-color:var(--work);height:44px}
+.test{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);font-weight:600}
+.note{color:var(--mute);font-size:14px;margin:10px 0 0}
+/* run view */
+#run{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--c);color:#fff;transition:background .35s;padding:calc(env(safe-area-inset-top) + 10px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 16px) max(16px,env(safe-area-inset-left))}
+#run[hidden]{display:none}
+#run[data-ph=work]{--c:var(--work)}#run[data-ph=rest]{--c:var(--rest)}#run[data-ph=round]{--c:var(--round)}#run[data-ph=prep]{--c:var(--prep);color:#1d1600}#run[data-ph=done]{--c:var(--done)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600}
+.top .ghost{min-height:44px;padding:0 14px;border-radius:22px;background:rgba(0,0,0,.18)}
+#rname{flex:1;text-align:center;text-transform:capitalize;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rtotal{font:600 22px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#phase{font:800 clamp(36px,10vw,64px)/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em}
+#dig{font:800 clamp(130px,44vw,340px)/.9 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;margin:6px 0}
+#cnt{font-size:20px;font-weight:600;opacity:.92}
+.bar{height:10px;border-radius:5px;background:rgba(0,0,0,.2);overflow:hidden;margin:10px 0 12px}
+.bar i{display:block;height:100%;width:0;background:currentColor;border-radius:5px}
+#next{text-align:center;font-weight:600;min-height:24px;opacity:.9;margin-bottom:14px}
+.ctl{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:12px}
+.ctl button{min-height:72px;border-radius:22px;background:rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:17px}
+.ctl .big{background:rgba(0,0,0,.32);font-size:20px}
+.ctl svg{width:26px;height:26px}
+#hint{text-align:center;font-size:13px;opacity:.85;margin:10px 0 0;min-height:18px}
+/* editor */
+#sheet{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+#sheet[hidden]{display:none}
+form{width:100%;max-width:560px;background:var(--card);border-radius:22px 22px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 18px);max-height:92vh;overflow:auto}
+form h2{font:800 28px/1.05 "Barlow Condensed",sans-serif;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.f{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+.f.wide{grid-column:1/-1}
+.f input{font:600 17px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:0 12px;width:100%}
+#ftotal{margin:14px 0;font-weight:600}
+#ftotal b{font:800 26px "Barlow Condensed",sans-serif}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.acts button{min-height:48px;padding:0 18px;border-radius:14px;font-weight:700}
+.save{background:var(--work);color:#fff;flex:1}
+.cancel{border:1px solid var(--line)}
+.del{color:var(--work);border:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){#run{transition:none}}
+@media(orientation:landscape) and (max-height:500px){#dig{font-size:clamp(90px,34vh,220px)}.ctl button{min-height:52px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header><h1>Interval Timer</h1><button class="add" id="add">+ เพิ่ม</button></header>
+  <div id="list"></div>
+  <div class="panel">
+    <div class="row"><label for="vol">เสียงบี๊บ</label><input type="range" id="vol" min="0" max="1" step="0.05"><button class="test" id="test">ทดสอบ</button></div>
+    <p class="note">บี๊บ 3-2-1 ก่อนเปลี่ยนเฟส แล้วบี๊บยาวตอนเริ่มเฟสใหม่ · เฟสที่ยาว 40 วิขึ้นไปจะบี๊บคู่ตอนครึ่งทาง — เล่นทับเพลงได้ (เพลงไม่หยุด) · ต้องเปิดสวิตช์เสียงข้าง iPhone (ไม่ใช่โหมดเงียบ)</p>
+  </div>
+</main>
+
+<section id="run" hidden data-ph="work" aria-live="polite">
+  <div class="top"><button class="ghost" id="stop">ปิด</button><span id="rname"></span><span id="rtotal"></span></div>
+  <div class="mid"><div id="phase"></div><div id="dig">0</div><div id="cnt"></div></div>
+  <div class="bar"><i id="prog"></i></div>
+  <div id="next"></div>
+  <div class="ctl">
+    <button id="prev" aria-label="ย้อน"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button id="pp" class="big"></button>
+    <button id="skip" aria-label="ข้าม"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+  </div>
+  <p id="hint"></p>
+</section>
+
+<div id="sheet" hidden>
+  <form id="form">
+    <h2 id="ftitle">แก้พรีเซ็ต</h2>
+    <div class="grid">
+      <label class="f wide">ชื่อ<input name="name" required maxlength="40"></label>
+      <label class="f">เล่น (วินาที)<input name="work" type="number" inputmode="numeric" min="1" required></label>
+      <label class="f">พักระหว่างท่า (วิ)<input name="rest" type="number" inputmode="numeric" min="0" required></label>
+      <label class="f">จำนวนท่า<input name="ex" type="number" inputmode="numeric" min="1" required></label>
+      <label class="f">จำนวนรอบ<input name="rounds" type="number" inputmode="numeric" min="1" required></label>
+      <label class="f">พักระหว่างรอบ (วิ)<input name="rr" type="number" inputmode="numeric" min="0" required></label>
+      <label class="f">เตรียมตัว (วิ)<input name="prep" type="number" inputmode="numeric" min="0" required></label>
+    </div>
+    <p id="ftotal"></p>
+    <div class="acts"><button type="submit" class="save">บันทึก</button><button type="button" class="cancel" id="cancel">ยกเลิก</button><button type="button" class="del" id="del">ลบ</button></div>
+  </form>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='itimer.v1',VKEY='itimer.vol';
+const DEF=[
+  {id:'p1',name:'hank',work:75,rest:0,ex:1,rounds:3,rr:60,prep:5},
+  {id:'p2',name:'plank',work:115,rest:0,ex:1,rounds:3,rr:60,prep:5},
+  {id:'p3',name:'HIIT',work:30,rest:15,ex:4,rounds:5,rr:60,prep:5},
+  {id:'p4',name:'straighten back',work:10,rest:5,ex:5,rounds:2,rr:60,prep:5},
+  {id:'p5',name:'chin tuck',work:5,rest:2,ex:10,rounds:3,rr:60,prep:5}];
+const NUMS=['work','rest','ex','rounds','rr','prep'];
+const LABEL={prep:'เตรียมตัว',work:'เล่น',rest:'พัก',round:'พักรอบ',done:'เสร็จ!'};
+const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function load(){try{const p=JSON.parse(get(KEY));if(Array.isArray(p))return p}catch(e){}return DEF.map(x=>({...x}))}
+let presets=load();
+let vol=parseFloat(get(VKEY));if(!(vol>=0&&vol<=1))vol=0.8;
+const save=()=>put(KEY,JSON.stringify(presets));
+
+function plan(p){
+  const L=[];if(p.prep>0)L.push({t:'prep',d:p.prep,r:1,e:1});
+  for(let r=1;r<=p.rounds;r++){
+    for(let e=1;e<=p.ex;e++){L.push({t:'work',d:p.work,r,e});if(e<p.ex&&p.rest>0)L.push({t:'rest',d:p.rest,r,e})}
+    if(r<p.rounds&&p.rr>0)L.push({t:'round',d:p.rr,r,e:p.ex});
+  }
+  return L.filter(x=>x.d>0);
+}
+const total=p=>plan(p).reduce((a,x)=>a+x.d,0);
+
+const PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>';
+const PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+function render(){
+  $('list').innerHTML=presets.map(p=>`<article class="card"><button class="go" data-go="${esc(p.id)}" aria-label="เริ่ม ${esc(p.name)}"><span class="nm">${esc(p.name)}</span><span class="meta">${p.ex>1?esc(p.ex)+' ท่า · ':''}เล่น ${esc(p.work)}s${p.rest>0?' · พัก '+esc(p.rest)+'s':''} · ${esc(p.rounds)} รอบ</span><span class="tt">${fmt(total(p))}${PLAY}</span></button><button class="ed" data-ed="${esc(p.id)}">แก้</button></article>`).join('')||'<p class="empty">ยังไม่มีพรีเซ็ต — กด + เพิ่ม</p>';
+}
+
+/* ---- audio: Web Audio + ambient session so music keeps playing ---- */
+let ctx=null,master=null;
+function unlock(){
+  try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}
+  try{
+    if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC();master=ctx.createGain();master.connect(ctx.destination)}
+    master.gain.value=vol;
+    if(ctx.state!=='running')ctx.resume().catch(()=>{});
+    const s=ctx.createBufferSource();s.buffer=ctx.createBuffer(1,1,22050);s.connect(master);s.start(0);
+  }catch(e){}
+}
+function beep(f,len,when=0){
+  if(!ctx)return;
+  try{
+    const t=ctx.currentTime+when,o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='square';o.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.45,t+0.01);
+    g.gain.setValueAtTime(0.45,t+len-0.05);g.gain.exponentialRampToValueAtTime(0.0001,t+len);
+    o.connect(g);g.connect(master);o.start(t);o.stop(t+len+0.03);
+  }catch(e){}
+}
+const SND={half:()=>{beep(1046,.15);beep(1046,.15,.22)},tick:()=>beep(880,.13),work:()=>beep(1320,.55),rest:()=>beep(660,.55),round:()=>beep(520,.7),prep:()=>beep(880,.3),
+  done:()=>{beep(1320,.2);beep(1320,.2,.3);beep(1760,.8,.6)}};
+
+/* ---- wake lock: keep screen on while running ---- */
+let wl=null;
+async function lock(){try{wl=navigator.wakeLock?await navigator.wakeLock.request('screen'):null}catch(e){wl=null}
+  $('hint').textContent=wl?'':'ถ้าจอดับ ตัวจับเวลาจะหยุด — ตั้ง Auto-Lock เป็น Never ระหว่างเล่น';}
+function unlockScreen(){try{wl&&wl.release()}catch(e){}wl=null}
+
+/* ---- engine ---- */
+let cur=null,L=[],i=0,end=0,left=0,paused=false,lastSec=0,timer=null,done=false,halfDone=false,halfUntil=0;
+const HALF_MIN=40;
+function start(p){
+  L=plan(p);if(!L.length)return;
+  unlock();cur=p;i=0;paused=false;done=false;
+  $('run').hidden=false;document.body.classList.add('running');$('rname').textContent=p.name;
+  enter(true);lock();clearInterval(timer);timer=setInterval(tick,50);
+}
+function enter(sound){const ph=L[i];end=Date.now()+ph.d*1000;lastSec=Math.ceil(ph.d);halfDone=false;halfUntil=0;if(sound)SND[ph.t]();draw()}
+function tick(){
+  if(paused||done)return;
+  const now=Date.now();let jumped=false;
+  while(now>=end){i++;if(i>=L.length){finish();return}end+=L[i].d*1000;jumped=true}
+  const rem=(end-now)/1000,sec=Math.ceil(rem);
+  if(jumped){SND[L[i].t]();lastSec=sec;halfDone=rem<=L[i].d/2;halfUntil=0}
+  else if(!halfDone&&L[i].d>=HALF_MIN&&rem<=L[i].d/2){halfDone=true;halfUntil=now+2500;SND.half()}
+  else if(sec!==lastSec){lastSec=sec;if(sec>=1&&sec<=3&&L[i].d>=4)SND.tick()}
+  draw(rem);
+}
+function draw(rem){
+  const ph=L[i];if(rem===undefined)rem=paused?left/1000:(end-Date.now())/1000;
+  const s=Math.max(0,Math.ceil(rem));
+  $('run').dataset.ph=ph.t;$('phase').textContent=LABEL[ph.t];
+  $('dig').textContent=s>=60?fmt(s):s;
+  $('cnt').textContent=`รอบ ${ph.r}/${cur.rounds}`+(cur.ex>1?` · ท่า ${ph.e}/${cur.ex}`:'');
+  $('prog').style.width=Math.min(100,(1-rem/ph.d)*100)+'%';
+  let after=0;for(let k=i+1;k<L.length;k++)after+=L[k].d;
+  $('rtotal').textContent=fmt(rem+after);
+  const n=L[i+1];$('next').textContent=Date.now()<halfUntil?'ครึ่งทางแล้ว!':n?`ต่อไป: ${LABEL[n.t]} ${n.d}s`:'ช่วงสุดท้าย';
+  $('pp').innerHTML=paused?PLAY+'ต่อ':PAUSE+'หยุด';
+}
+function finish(){
+  done=true;clearInterval(timer);SND.done();unlockScreen();
+  const r=$('run');r.dataset.ph='done';$('phase').textContent=LABEL.done;$('dig').textContent=fmt(total(cur));
+  $('cnt').textContent=`${cur.rounds} รอบ ครบแล้ว`;$('prog').style.width='100%';$('rtotal').textContent='0:00';$('next').textContent='';
+  $('pp').innerHTML=PLAY+'อีกครั้ง';$('hint').textContent='';
+}
+function stop(){clearInterval(timer);timer=null;unlockScreen();$('run').hidden=true;document.body.classList.remove('running')}
+$('pp').onclick=()=>{
+  unlock();
+  if(done){start(cur);return}
+  if(paused){paused=false;end=Date.now()+left}else{paused=true;left=end-Date.now()}
+  draw();
+};
+$('skip').onclick=()=>{unlock();if(done)return;i++;if(i>=L.length){finish();return}paused=false;enter(true)};
+$('prev').onclick=()=>{unlock();if(done){start(cur);return}
+  const el=L[i].d-(paused?left:end-Date.now())/1000;if(el<2&&i>0)i--;paused=false;enter(true)};
+$('stop').onclick=stop;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&timer&&!done){lock();if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})}});
+
+/* ---- list + editor ---- */
+let editing=null,delArm=false;
+$('list').onclick=e=>{
+  const g=e.target.closest('[data-go]'),d=e.target.closest('[data-ed]');
+  if(g)start(presets.find(p=>p.id===g.dataset.go));
+  else if(d)openEd(presets.find(p=>p.id===d.dataset.ed));
+};
+const f=$('form');
+function readForm(){const o={name:f.elements.name.value.trim()||'Workout'};NUMS.forEach(k=>o[k]=Math.max(0,parseInt(f[k].value,10)||0));o.work=Math.max(1,o.work);o.ex=Math.max(1,o.ex);o.rounds=Math.max(1,o.rounds);return o}
+function showTotal(){$('ftotal').innerHTML='รวม <b>'+fmt(total(readForm()))+'</b>'}
+function openEd(p){
+  editing=p||null;delArm=false;$('del').textContent='ลบ';$('del').hidden=!p;
+  $('ftitle').textContent=p?'แก้พรีเซ็ต':'พรีเซ็ตใหม่';
+  const v=p||{name:'',work:30,rest:10,ex:1,rounds:3,rr:60,prep:5};
+  f.elements.name.value=v.name;NUMS.forEach(k=>f[k].value=v[k]);showTotal();$('sheet').hidden=false;
+}
+const close=()=>{$('sheet').hidden=true};
+f.oninput=showTotal;
+f.onsubmit=e=>{e.preventDefault();const o=readForm();
+  if(editing)Object.assign(editing,o);else presets.push({id:'p'+Date.now(),...o});
+  save();render();close()};
+$('cancel').onclick=close;
+$('sheet').onclick=e=>{if(e.target.id==='sheet')close()};
+$('del').onclick=()=>{if(!delArm){delArm=true;$('del').textContent='แตะอีกครั้งเพื่อลบ';return}
+  presets=presets.filter(p=>p!==editing);save();render();close()};
+$('add').onclick=()=>openEd(null);
+
+/* ---- volume ---- */
+$('vol').value=vol;
+$('vol').oninput=e=>{vol=parseFloat(e.target.value);put(VKEY,vol);if(master)master.gain.value=vol};
+$('test').onclick=()=>{unlock();SND.tick();setTimeout(SND.tick,1000);setTimeout(SND.tick,2000);setTimeout(SND.work,3000)};
+
+render();
+}
+</script>
+</body>
+</html>
