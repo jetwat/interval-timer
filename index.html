@@ -172,7 +172,7 @@ const total=p=>plan(p).reduce((a,x)=>a+x.d,0);
 const PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>';
 const PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
 function render(){
-  $('list').innerHTML=presets.map(p=>`<article class="card"><button class="go" data-go="${esc(p.id)}" aria-label="เริ่ม ${esc(p.name)}"><span class="nm">${esc(p.name)}</span><span class="meta">${p.ex>1?esc(p.ex)+'×':'เล่น '}${esc(p.work)}s${p.rest>0?' · พัก '+esc(p.rest)+'s':''} · ${esc(p.rounds)} รอบ</span><span class="tt">${fmt(total(p))}${PLAY}</span></button><button class="ed" data-ed="${esc(p.id)}">แก้</button></article>`).join('')||'<p class="empty">ยังไม่มีพรีเซ็ต — กด + เพิ่ม</p>';
+  $('list').innerHTML=presets.map(p=>`<article class="card"><button class="go" data-go="${esc(p.id)}" aria-label="เริ่ม ${esc(p.name)}"><span class="nm">${esc(p.name)}</span><span class="meta">${p.ex>1?esc(p.work)+'s×'+esc(p.ex):'เล่น '+esc(p.work)+'s'}${p.rest>0?' · พัก '+esc(p.rest)+'s':''} · ${esc(p.rounds)} รอบ</span><span class="tt">${fmt(total(p))}${PLAY}</span></button><button class="ed" data-ed="${esc(p.id)}">แก้</button></article>`).join('')||'<p class="empty">ยังไม่มีพรีเซ็ต — กด + เพิ่ม</p>';
 }
 
 /* ---- audio: Web Audio + ambient session so music keeps playing ---- */
