@@ -4,7 +4,7 @@ Interval timer web app for iPhone. Beeps play over your music (Spotify / YouTube
 
 ## Use
 
-Open in **Safari** → pick a preset → tap **ลอย** (top right) → switch to your music app.
+Open in **Safari** → pick a preset → tap the **Picture in Picture** button (top right) → switch to your music app.
 
 ## Notes (tested on iPhone)
 
