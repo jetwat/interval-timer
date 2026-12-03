@@ -25,15 +25,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--work);outline-o
 .wrap{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 28px) max(16px,env(safe-area-inset-left))}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
 h1{font:800 40px/1.05 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.01em}
-.add{min-height:44px;padding:0 18px;border-radius:22px;background:var(--work);color:#fff;font-weight:700}
+.add{white-space:nowrap;min-height:44px;padding:0 18px;border-radius:22px;background:var(--work);color:#fff;font-weight:700}
 #list{display:grid;gap:10px}
 .card{display:flex;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
-.go{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nm tt" "meta tt";align-items:center;column-gap:12px;text-align:left;padding:14px 16px;min-height:72px}
+.go{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nm tt" "meta tt";align-items:center;column-gap:10px;text-align:left;padding:14px 12px 14px 16px;min-height:72px}
 .nm{grid-area:nm;font-weight:700;font-size:18px;text-transform:capitalize;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.meta{grid-area:meta;color:var(--mute);font-size:14px}
-.tt{grid-area:tt;font:800 34px/1 "Barlow Condensed",sans-serif;white-space:nowrap;display:flex;align-items:center;gap:10px}
-.tt svg{width:30px;height:30px;color:var(--work)}
-.ed{width:56px;border-left:1px solid var(--line);color:var(--mute);font-size:14px;font-weight:600}
+.meta{grid-area:meta;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt{grid-area:tt;font:800 30px/1 "Barlow Condensed",sans-serif;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.tt svg{width:24px;height:24px;color:var(--work)}
+.ed{width:48px;border-left:1px solid var(--line);color:var(--mute);font-size:14px;font-weight:600}
 .empty{color:var(--mute);text-align:center;padding:30px 0}
 .panel{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
 .row{display:flex;align-items:center;gap:12px}
@@ -172,7 +172,7 @@ const total=p=>plan(p).reduce((a,x)=>a+x.d,0);
 const PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>';
 const PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
 function render(){
-  $('list').innerHTML=presets.map(p=>`<article class="card"><button class="go" data-go="${esc(p.id)}" aria-label="เริ่ม ${esc(p.name)}"><span class="nm">${esc(p.name)}</span><span class="meta">${p.ex>1?esc(p.ex)+' ท่า · ':''}เล่น ${esc(p.work)}s${p.rest>0?' · พัก '+esc(p.rest)+'s':''} · ${esc(p.rounds)} รอบ</span><span class="tt">${fmt(total(p))}${PLAY}</span></button><button class="ed" data-ed="${esc(p.id)}">แก้</button></article>`).join('')||'<p class="empty">ยังไม่มีพรีเซ็ต — กด + เพิ่ม</p>';
+  $('list').innerHTML=presets.map(p=>`<article class="card"><button class="go" data-go="${esc(p.id)}" aria-label="เริ่ม ${esc(p.name)}"><span class="nm">${esc(p.name)}</span><span class="meta">${p.ex>1?esc(p.ex)+'×':'เล่น '}${esc(p.work)}s${p.rest>0?' · พัก '+esc(p.rest)+'s':''} · ${esc(p.rounds)} รอบ</span><span class="tt">${fmt(total(p))}${PLAY}</span></button><button class="ed" data-ed="${esc(p.id)}">แก้</button></article>`).join('')||'<p class="empty">ยังไม่มีพรีเซ็ต — กด + เพิ่ม</p>';
 }
 
 /* ---- audio: Web Audio + ambient session so music keeps playing ---- */
